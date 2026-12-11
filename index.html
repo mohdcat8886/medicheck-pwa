@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MediCheck — Know Your Medicine</title>
+
+<!-- PWA: installable on iOS / Android -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<!-- iOS "Add to Home Screen" support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MediCheck">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="120x120" href="icons/icon-120.png">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thaana:wght@400;600;700&display=swap">
+<style>
+@font-face{
+  font-family:"MV Waheed";
+  src:url("fonts/mv-waheed.otf") format("opentype");
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+}
+  :root{
+    --primary:#0f766e;
+    --primary-dark:#0b5a54;
+    --primary-light:#ccfbf1;
+    --warn:#b45309;
+    --warn-light:#fef3c7;
+    --danger:#b91c1c;
+    --danger-light:#fee2e2;
+    --ok:#15803d;
+    --ok-light:#dcfce7;
+    --ink:#1f2937;
+    --muted:#6b7280;
+    --bg:#f6f7f8;
+    --card:#ffffff;
+    --border:#e5e7eb;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:520px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column;}
+  header{
+    background:var(--primary);
+    color:white;
+    padding:18px 20px 14px;
+    position:sticky;top:0;z-index:10;
+  }
+  header h1{margin:0;font-size:1.25rem;display:flex;align-items:center;gap:8px;}
+  header p{margin:4px 0 0;font-size:0.82rem;opacity:0.9;}
+  nav{display:flex;background:var(--primary-dark);}
+  nav button{
+    flex:1;padding:12px 6px;background:none;border:none;color:rgba(255,255,255,0.75);
+    font-size:0.85rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;
+  }
+  nav button.active{color:white;border-bottom-color:#5eead4;}
+  main{flex:1;padding:16px;padding-bottom:40px;}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:16px;margin-bottom:14px;
+  }
+  .card h2{margin:0 0 4px;font-size:1rem;}
+  .muted{color:var(--muted);font-size:0.85rem;}
+  label{display:block;font-size:0.82rem;font-weight:600;margin:10px 0 4px;color:var(--ink);}
+  input[type=text], input[type=number], select{
+    width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;
+    font-size:0.95rem;background:#fff;
+  }
+  input:focus, select:focus{outline:none;border-color:var(--primary);}
+  .row{display:flex;gap:10px;}
+  .row > *{flex:1;}
+  button.primary{
+    background:var(--primary);color:white;border:none;border-radius:10px;
+    padding:12px 16px;font-size:0.95rem;font-weight:600;cursor:pointer;width:100%;margin-top:12px;
+  }
+  button.primary:active{background:var(--primary-dark);}
+  button.secondary{
+    background:var(--primary-light);color:var(--primary-dark);border:none;border-radius:10px;
+    padding:12px 16px;font-size:0.9rem;font-weight:600;cursor:pointer;width:100%;margin-top:8px;
+  }
+  button.ghost{
+    background:none;border:1.5px solid var(--border);color:var(--ink);border-radius:10px;
+    padding:8px 12px;font-size:0.82rem;cursor:pointer;
+  }
+  .med-item{
+    background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;
+    margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  }
+  .med-item .name{font-weight:700;font-size:0.98rem;}
+  .med-item .sub{font-size:0.82rem;color:var(--muted);margin-top:2px;}
+  .pill{display:inline-block;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--primary-light);color:var(--primary-dark);margin-top:6px;}
+  .del{background:none;border:none;color:#b91c1c;font-size:1.1rem;cursor:pointer;padding:4px;}
+  .empty{text-align:center;padding:30px 10px;color:var(--muted);}
+  .empty .big{font-size:2.2rem;margin-bottom:8px;}
+  .suggestions{
+    border:1.5px solid var(--border);border-top:none;border-radius:0 0 10px 10px;
+    max-height:220px;overflow-y:auto;background:white;position:relative;margin-top:-2px;
+  }
+  .suggestions div{padding:10px 12px;font-size:0.9rem;cursor:pointer;border-bottom:1px solid #f1f1f1;}
+  .suggestions div:hover, .suggestions div.hl{background:var(--primary-light);}
+  .suggestions small{color:var(--muted);display:block;}
+  .result{border-radius:14px;padding:16px;margin-top:14px;border:2px solid;}
+  .result.match{background:var(--ok-light);border-color:var(--ok);}
+  .result.caution{background:var(--warn-light);border-color:var(--warn);}
+  .result.danger{background:var(--danger-light);border-color:var(--danger);}
+  .result.unknown{background:#eef2ff;border-color:#6366f1;}
+  .result .verdict{font-size:1.05rem;font-weight:800;margin-bottom:4px;}
+  .result.match .verdict{color:var(--ok);}
+  .result.caution .verdict{color:var(--warn);}
+  .result.danger .verdict{color:var(--danger);}
+  .result.unknown .verdict{color:#4338ca;}
+  .result .detail{font-size:0.88rem;color:var(--ink);line-height:1.45;}
+  .fine{font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.4;}
+  .scan-box{
+    border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center;
+    background:#fafafa;margin-top:10px;
+  }
+  .scan-box input[type=file]{display:none;}
+  .scan-label{
+    display:inline-block;background:var(--primary);color:white;padding:10px 18px;
+    border-radius:10px;font-weight:600;font-size:0.88rem;cursor:pointer;
+  }
+  .ocr-text{
+    margin-top:10px;padding:10px;background:#fff;border:1px solid var(--border);border-radius:8px;
+    font-size:0.78rem;color:var(--muted);max-height:100px;overflow-y:auto;white-space:pre-wrap;
+  }
+  .banner{
+    background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;
+    font-size:0.8rem;color:#9a3412;margin-bottom:14px;line-height:1.4;
+  }
+  .footer-note{text-align:center;font-size:0.75rem;color:var(--muted);padding:10px 20px 20px;}
+  .how-to-take{margin-top:12px;padding-top:12px;border-top:1px dashed rgba(0,0,0,0.15);}
+  .how-to-take-title{font-weight:700;font-size:0.85rem;margin-bottom:4px;}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--primary-light);border-top-color:var(--primary);border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle;margin-right:6px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;
+    padding:10px 18px;border-radius:999px;font-size:0.85rem;opacity:0;transition:opacity 0.25s;pointer-events:none;z-index:50;
+  }
+  .toast.show{opacity:1;}
+  .close-btn{position:absolute;top:10px;right:10px;background:none;border:none;color:var(--muted);font-size:1rem;cursor:pointer;}
+  .install-banner{
+    display:none;align-items:center;gap:10px;background:#134e4a;color:white;
+    padding:10px 14px;font-size:0.8rem;line-height:1.35;
+  }
+  .install-banner.show{display:flex;}
+  .install-banner img{width:28px;height:28px;border-radius:7px;flex-shrink:0;}
+  .install-banner .txt{flex:1;}
+  .install-banner button.install-btn{
+    background:#5eead4;color:#0b3a35;border:none;border-radius:8px;padding:7px 12px;
+    font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .install-banner .close-x{background:none;border:none;color:rgba(255,255,255,0.7);font-size:1rem;cursor:pointer;padding:2px 4px;}
+  .install-modal-backdrop{
+    display:none;position:fixed;inset:0;background:rgba(10,30,28,0.55);z-index:100;
+    align-items:center;justify-content:center;padding:20px;
+  }
+  .install-modal-backdrop.show{display:flex;}
+  .install-modal{
+    background:white;border-radius:14px;max-width:340px;width:100%;padding:20px 20px 16px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.25);
+  }
+  .install-modal h3{margin:0 0 12px;font-size:1.05rem;color:var(--ink);}
+  .install-modal ol{margin:0 0 16px;padding-left:20px;color:var(--ink);font-size:0.88rem;line-height:1.6;}
+  .install-modal ol li{margin-bottom:4px;}
+  .install-modal button.install-modal-close{
+    width:100%;background:#0f766e;color:white;border:none;border-radius:8px;padding:10px;
+    font-size:0.88rem;font-weight:700;cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="install-banner" id="install-banner">
+    <img src="icons/icon-192.png" alt="">
+    <div class="txt" id="install-banner-text" data-i18n="installBannerText">Install MediCheck on your phone for one-tap access.</div>
+    <button class="install-btn" id="install-btn" onclick="handleInstallClick()" data-i18n="installBtn">Install</button>
+    <button class="close-x" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
+  </div>
+  <div class="install-modal-backdrop" id="install-modal-backdrop">
+    <div class="install-modal">
+      <h3 data-i18n="iosInstallTitle">How to install</h3>
+      <ol>
+        <li data-i18n="iosInstallStep1">Tap the Share icon in Safari's toolbar</li>
+        <li data-i18n="iosInstallStep2">Tap "Add to Home Screen"</li>
+        <li data-i18n="iosInstallStep3">Tap "Add"</li>
+      </ol>
+      <button class="install-modal-close" onclick="closeIosInstallModal()" data-i18n="iosInstallClose">Got it</button>
+    </div>
+  </div>
+  <header>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+      <h1>💊 MediCheck</h1>
+      <button id="lang-toggle" onclick="toggleLanguage()" style="flex-shrink:0;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.4);color:white;border-radius:999px;padding:6px 12px;font-size:0.78rem;font-weight:700;cursor:pointer;">ދިވެހި</button>
+    </div>
+    <p data-i18n="subtitle">Check a new medicine box against what you actually take</p>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.82rem;background:rgba(255,255,255,0.15);padding:8px 10px;border-radius:10px;cursor:pointer;">
+      <input type="checkbox" id="ramadan-toggle" onchange="toggleRamadanMode(this.checked)" style="width:auto;">
+      <span data-i18n="ramadanLabel">🌙 Observing Ramadan fasting — show fasting-adjusted guidance</span>
+    </label>
+    <p style="font-size:0.68rem;opacity:0.75;margin:6px 2px 0;" data-i18n="ramadanNote">Ramadan notes draw on published diabetes-fasting guidance (IDF-DAR 2021) and pharmacy fasting-medication resources — general patterns, not a substitute for your doctor's plan.</p>
+  </header>
+  <nav>
+    <button id="tab-mine" class="active" onclick="switchTab('mine')" data-i18n="tabMine">My Medicines</button>
+    <button id="tab-check" onclick="switchTab('check')" data-i18n="tabCheck">Compare to Prescription</button>
+  </nav>
+  <main>
+
+    <!-- ===== TAB: MY MEDICINES ===== -->
+    <section id="view-mine">
+      <div class="banner" data-i18n="mineBanner">
+        Scan your prescription below to pull in your medicines automatically, or add them one by one <b>exactly as written on the prescription</b> — the generic name and strength matter most, not the brand. Once saved here, use "Compare to Prescription" any time to see if a medicine matches what was prescribed.
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="scanRxTitle">📷 Scan your prescription</h2>
+        <p class="muted" data-i18n="scanRxDesc">Take a photo of the prescription page. We'll try to read each medicine line at once — review and fix anything before adding, since OCR can misread handwriting or small print.</p>
+        <div class="scan-box">
+          <label class="scan-label" for="rx-scan-input" data-i18n="takePhoto">📷 Take / Upload Photo</label>
+          <input type="file" id="rx-scan-input" accept="image/*" capture="environment" onchange="handlePrescriptionScan(event)">
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:6px;" data-i18n="cameraFallback">If the camera doesn't open directly, your phone's picker should still offer "Photos"/"Files" — or take the photo in your camera app first, then come back and upload it here.</div>
+          <div id="rx-scan-status" style="margin-top:10px;font-size:0.85rem;color:var(--muted);"></div>
+          <div id="rx-ocr-text" class="ocr-text" style="display:none;"></div>
+        </div>
+        <div id="rx-review"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="addMedTitle">Add a medicine you take</h2>
+        <p class="muted" data-i18n="addMedDesc">Type the generic name (e.g. "Amlodipine") or the brand name you were given — we'll help match it.</p>
+        <label for="mine-generic" data-i18n="labelGeneric">Generic name</label>
+        <input type="text" id="mine-generic" placeholder="e.g. Metformin" autocomplete="off">
+        <div id="mine-suggestions"></div>
+        <div class="row">
+          <div>
+            <label for="mine-strength" data-i18n="labelStrength">Strength</label>
+            <input type="text" id="mine-strength" placeholder="e.g. 500mg">
+          </div>
+          <div>
+            <label for="mine-brand" data-i18n="labelBrand">Brand on your box (optional)</label>
+            <input type="text" id="mine-brand" placeholder="e.g. Glucophage">
+          </div>
+        </div>
+        <label for="mine-purpose" data-i18n="labelPurpose">What it's for (optional, your own note)</label>
+        <input type="text" id="mine-purpose" placeholder="e.g. diabetes, morning dose">
+        <label for="mine-dose" data-i18n="labelDose">Dose — how you were told to take it (optional)</label>
+        <input type="text" id="mine-dose" placeholder="e.g. 1 tablet twice daily, after food">
+        <button class="primary" onclick="addMyMedicine()" data-i18n="addToList">+ Add to my list</button>
+      </div>
+
+      <h2 style="font-size:0.95rem;margin:18px 0 10px;" data-i18n="myCurrentMeds">My current medicines</h2>
+      <div id="my-med-list"></div>
+    </section>
+
+    <!-- ===== TAB: CHECK NEW BOX ===== -->
+    <section id="view-check" style="display:none;">
+      <div class="banner" data-i18n="checkBanner">
+        Picked up a refill and it looks different? Scan the box or type what's printed on it — we'll compare it to your list by <b>generic name</b>, which must appear on every registered medicine regardless of brand.
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="scanBoxTitle">Scan the new box</h2>
+        <p class="muted" data-i18n="scanBoxDesc">Take a photo of the label/leaflet. Works best with the generic name or ingredients panel in view.</p>
+        <div class="scan-box">
+          <label class="scan-label" for="scan-input" data-i18n="takePhoto">📷 Take / Upload Photo</label>
+          <input type="file" id="scan-input" accept="image/*" capture="environment" onchange="handleScan(event)">
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:6px;" data-i18n="cameraFallback">If the camera doesn't open directly, your phone's picker should still offer "Photos"/"Files" — or take the photo in your camera app first, then come back and upload it here.</div>
+          <div id="scan-status" style="margin-top:10px;font-size:0.85rem;color:var(--muted);"></div>
+          <div id="ocr-text" class="ocr-text" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="typeBoxTitle">Or type what's on the box</h2>
+        <label for="check-generic">Generic name (or brand name)</label>
+        <input type="text" id="check-generic" placeholder="e.g. Glucophage or Metformin" autocomplete="off">
+        <div id="check-suggestions"></div>
+        <label for="check-strength" data-i18n="labelStrengthShown">Strength (if shown)</label>
+        <input type="text" id="check-strength" placeholder="e.g. 500mg">
+        <label for="check-dose" data-i18n="labelDoseShown">Dose / instructions printed on the box (if shown)</label>
+        <input type="text" id="check-dose" placeholder="e.g. 1 tablet BD, after food">
+        <button class="primary" onclick="runCheck()" data-i18n="checkBtn">Check against my medicines</button>
+      </div>
+
+      <div id="check-result"></div>
+    </section>
+
+  </main>
+  <div class="footer-note" data-i18n="footerNote">
+    Prototype tool, not a medical device. Always confirm with your pharmacist or doctor if you are unsure about a medicine before taking it.
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Language (EN / Dhivehi) ---------- */
+const I18N = {
+  subtitle: {en:"Check a new medicine box against what you actually take", dv:"\u0787\u07a6\u078d\u07a6\u0781\u07b0 \u078e\u07ac\u0782\u07a6\u0787\u07a8 \u0784\u07ad\u0790\u07b0\u078a\u07ae\u0781\u07a8\u060c \u0787\u07a7\u0782\u07b0\u0789\u07aa\u0786\u07ae\u0781\u07b0 \u0786\u07a7 \u0784\u07ad\u0780\u07a7 \u0787\u07ac\u0787\u07b0\u078e\u07ae\u078c\u07b0\u078c\u07af \u0784\u07a6\u078d\u07a7\u078d\u07aa\u0782\u07b0"},
+  ramadanLabel: {en:"🌙 Observing Ramadan fasting — show fasting-adjusted guidance", dv:"\ud83c\udf19 \u0783\u07af\u078b\u07a6 \u0780\u07a8\u078a\u07aa\u0789\u07a7 \u078e\u07aa\u0785\u07ad \u2014 \u0783\u07af\u078b\u07a6\u0789\u07a6\u0780\u07a6\u0781\u07b0 \u079a\u07a7\u0787\u07b0\u079e\u07a6\u0786\u07ae\u0781\u07b0 \u0784\u07a6\u078b\u07a6\u078d\u07aa\u0786\u07ae\u0781\u07b0\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07aa\u078c\u07a6\u0787\u07b0 \u078b\u07a6\u0787\u07b0\u0786\u07a7"},
+  tabMine: {en:"My Medicines", dv:"\u0787\u07a6\u0780\u07a6\u0783\u07ac\u0782\u07b0\u078e\u07ac \u0784\u07ad\u0790\u07b0\u078c\u07a6\u0787\u07b0"},
+  tabCheck: {en:"Compare to Prescription", dv:"\u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9\u0787\u07a7 \u0787\u07a6\u0785\u07a7\u0786\u07a8\u0794\u07aa\u0782\u07b0"},
+  mineBanner: {en:'Scan your prescription below to pull in your medicines automatically, or add them one by one <b>exactly as written on the prescription</b> — the generic name and strength matter most, not the brand. Once saved here, use "Compare to Prescription" any time to see if a medicine matches what was prescribed.', dv:'\u0787\u07ae\u0793\u07ae\u0789\u07ac\u0793\u07a8\u0786\u07aa\u0782\u07b0 \u0784\u07ad\u0790\u07b0\u078c\u07a6\u0787\u07b0 \u0787\u07ac\u0785\u07aa\u0789\u07a6\u0781\u07b0\u0793\u07a6\u0786\u07a6\u0787\u07a8 \u078c\u07a8\u0783\u07a9\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9 \u0790\u07b0\u0786\u07ad\u0782\u07b0 \u0786\u07ae\u0781\u07b0\u078d\u07a6\u0787\u07b0\u0788\u07a7\u0781\u07ac\u0788\u07ac. \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9\u078e\u07a6\u0787\u07a8 \u078d\u07a8\u0794\u07ac\u0788\u07a8\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u078e\u07ae\u078c\u07a6\u0781\u07b0 <b>\u0787\u07ac\u0787\u07b0\u0797\u07a6\u0786\u07a6\u0781\u07b0\u078a\u07a6\u0780\u07aa \u0787\u07ac\u0787\u07b0\u0797\u07ac\u0787\u07b0 \u0796\u07a6\u0787\u07b0\u0790\u07a6\u0788\u07a6\u0789\u07aa\u0782\u07b0 \u078e\u07ac\u0782\u07b0\u078b\u07a6\u0788\u07a7\u0781\u07ac\u0788\u07ac</b> \u2014 \u0787\u07ac\u0782\u07b0\u0789\u07ac \u0789\u07aa\u0780\u07a8\u0782\u07b0\u0789\u07a9 \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07b0 \u0782\u07a6\u0789\u07ac\u0787\u07b0 \u0782\u07ab\u0782\u07ac\u0788\u07ac\u060c \u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 (\u0787\u07a6\u0790\u07b0\u078d\u07aa) \u0782\u07a6\u0789\u07a7\u0787\u07a8 \u0784\u07ad\u0780\u07aa\u078e\u07ac \u0784\u07a7\u0783\u07aa\u0789\u07a8\u0782\u07ac\u0788\u07ac (\u0790\u07b0\u0793\u07b0\u0783\u07ac\u0782\u07b0\u078c\u07ac\u0788\u07ac). \u0789\u07a8\u078c\u07a6\u0782\u07aa\u078e\u07a6\u0787\u07a8 \u0790\u07ad\u0788\u07b0 \u0786\u07aa\u0783\u07aa\u0789\u07a6\u0781\u07b0\u078a\u07a6\u0780\u07aa\u060c \u0786\u07ae\u0782\u07b0\u0789\u07ac \u0788\u07a6\u078e\u07aa\u078c\u07a6\u0786\u07aa\u0788\u07ac\u0790\u07b0 \u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9\u078e\u07a6\u0787\u07a8 \u0791\u07ae\u0786\u07b0\u0793\u07a6\u0783\u07aa \u078d\u07a8\u0794\u07ac\u078b\u07ac\u0787\u07b0\u0788\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0784\u07ad\u0780\u07a7 \u0787\u07ac \u0784\u07ad\u0790\u07b0 \u078b\u07a8\u0789\u07a7\u0788\u07ad\u078c\u07af \u0784\u07ac\u0787\u07b0\u078d\u07ac\u0788\u07aa\u0789\u07a6\u0781\u07b0 "Compare to Prescription" (\u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9\u0787\u07a7 \u0787\u07a6\u0785\u07a7\u0786\u07a8\u0794\u07aa\u0782\u07b0) \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7\u0781\u07ac\u0788\u07ac.'},
+  scanRxTitle: {en:"📷 Scan your prescription", dv:"\ud83d\udcf7 \u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9 \u0790\u07b0\u0786\u07ad\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0782\u07b0"},
+  scanRxDesc: {en:"Take a photo of the prescription page. We'll try to read each medicine line at once — review and fix anything before adding, since OCR can misread handwriting or small print.", dv:"\u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9\u078e\u07ac \u078a\u07ae\u0793\u07af\u0787\u07ac\u0787\u07b0 \u0782\u07a6\u078e\u07a7\u0781\u07ac\u0788\u07ac. \u0787\u07a6\u0785\u07aa\u078e\u07a6\u0782\u0791\u07aa\u0789\u07ac\u0782\u07b0 \u0784\u07a6\u078d\u07a7\u0782\u07a9 \u0786\u07ae\u0782\u07b0\u0789\u07ac \u0784\u07ad\u0790\u07b0 \u078d\u07a6\u0787\u07a8\u0782\u07ac\u0787\u07b0 \u0787\u07ac\u0787\u07b0\u078a\u07a6\u0780\u07a6\u0783\u07a7 \u078b\u07ac\u0782\u07ac\u078e\u07a6\u0782\u07ac\u0788\u07ad\u078c\u07af\u0787\u07ac\u0788\u07ac \u2014 \u0787\u07a8\u078c\u07aa\u0783\u07aa\u0786\u07aa\u0783\u07aa\u0789\u07aa\u078e\u07ac \u0786\u07aa\u0783\u07a8\u0782\u07b0 \u0797\u07ac\u0786\u07b0\u0786\u07ae\u0781\u07b0 \u0783\u07a6\u0782\u078e\u07a6\u0785\u07aa\u0786\u07ae\u0781\u07b0\u078d\u07a7\u0781\u07ac\u0788\u07ac. \u0790\u07a6\u0784\u07a6\u0784\u07a6\u0786\u07a9 \u0787\u07a6\u078c\u07aa\u078d\u07a8\u0794\u07aa\u0789\u07a7\u0787\u07a8 \u0786\u07aa\u078b\u07a8 \u0787\u07a6\u0786\u07aa\u0783\u07aa\u078c\u07a6\u0787\u07b0 \u0786\u07a8\u0794\u07aa\u0789\u07aa\u078e\u07a6\u0787\u07a8 \u0787\u07af.\u0790\u07a9.\u0787\u07a7\u0783\u07aa (OCR) \u0787\u07a6\u0781\u07b0 \u0786\u07aa\u0781\u07b0 \u0796\u07ac\u0780\u07a8\u078b\u07a7\u0782\u07ac\u078c\u07a9\u0787\u07ac\u0788\u07ac."},
+  takePhoto: {en:"📷 Take / Upload Photo", dv:"\ud83d\udcf7 \u078a\u07ae\u0793\u07af\u0787\u07ac\u0787\u07b0 \u0782\u07ac\u078e\u07aa\u0782\u07b0 / \u0787\u07a6\u0795\u07b0\u078d\u07af\u0791\u07b0\u0786\u07aa\u0783\u07aa\u0782\u07b0"},
+  cameraFallback: {en:'If the camera doesn\'t open directly, your phone\'s picker should still offer "Photos"/"Files" — or take the photo in your camera app first, then come back and upload it here.', dv:'\u0790\u07a9\u078b\u07a7 \u0786\u07ac\u0789\u07ac\u0783\u07a7 \u0782\u07aa\u0780\u07aa\u0785\u07aa\u0788\u07a8\u0787\u07b0\u0796\u07ac\u0782\u07a6\u0789\u07a6\u060c \u078a\u07af\u0782\u07aa\u0782\u07b0 "Photos" \u0782\u07aa\u0788\u07a6\u078c\u07a6 "Files" \u079a\u07a8\u0794\u07a7\u0783\u07aa\u0786\u07aa\u0783\u07ac\u0788\u07ad\u0782\u07ac\u0787\u07ac\u0788\u07ac \u2014 \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u078a\u07aa\u0783\u07a6\u078c\u07a6\u0789\u07a6 \u0786\u07ac\u0789\u07ac\u0783\u07a7 \u0787\u07ac\u0795\u07aa\u0782\u07b0 \u078a\u07ae\u0793\u07af \u0782\u07ac\u078e\u07aa\u0789\u07a6\u0781\u07b0\u078a\u07a6\u0780\u07aa\u060c \u0787\u07ac\u0782\u0784\u07aa\u0783\u07a8 \u0789\u07a8\u078c\u07a6\u0782\u07a6\u0781\u07b0 \u0787\u07a6\u0787\u07a8\u0790\u07b0 \u0787\u07a6\u0795\u07b0\u078d\u07af\u0791\u07b0\u0786\u07aa\u0783\u07a7\u0781\u07ac\u0788\u07ac.'},
+  addMedTitle: {en:"Add a medicine you take", dv:"\u0786\u07a7 \u0784\u07ad\u0780\u07ac\u0787\u07b0 \u0787\u07a8\u078c\u07aa\u0783\u07aa\u0786\u07aa\u0783\u07aa\u0782\u07b0"},
+  addMedDesc: {en:'Type the generic name (e.g. "Amlodipine") or the brand name you were given — we\'ll help match it.', dv:'\u0784\u07ad\u0780\u07aa\u078e\u07ac \u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0782\u07b0 (\u0789\u07a8\u0790\u07a7\u078d\u07a6\u0786\u07a6\u0781\u07b0: "\u0787\u07ac\u0789\u07b0\u078d\u07ae\u0791\u07a8\u0795\u07a9\u0782\u07b0") \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u078d\u07a8\u0784\u07aa\u0782\u07aa \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07b0\u078e\u07ac \u0782\u07a6\u0782\u07b0 \u0793\u07a6\u0787\u07a8\u0795\u07b0\u0786\u07ae\u0781\u07b0\u078d\u07a7\u0781\u07ac\u0788\u07ac \u2014 \u0787\u07ac\u0787\u07a7 \u078e\u07aa\u0785\u07ad \u0784\u07ad\u0790\u07b0 \u0780\u07af\u078b\u07aa\u0789\u07a6\u0781\u07b0 \u0787\u07a6\u0785\u07aa\u078e\u07a6\u0782\u0791\u07aa\u0789\u07ac\u0782\u07b0 \u0787\u07ac\u0780\u07a9\u078c\u07ac\u0783\u07a8\u0788\u07ac\u078b\u07ad\u0782\u07a6\u0789\u07ac\u0788\u07ac.'},
+  labelGeneric: {en:"Generic name", dv:"\u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0782\u07b0"},
+  labelStrength: {en:"Strength", dv:"\u0790\u07b0\u0793\u07b0\u0783\u07ac\u0782\u07b0\u078e\u07b0\u078c\u07aa / \u0784\u07a7\u0783\u07aa\u0789\u07a8\u0782\u07b0"},
+  labelBrand: {en:"Brand on your box (optional)", dv:"\u078a\u07ae\u0781\u07a9\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07b0\u078e\u07ac \u0782\u07a6\u0782\u07b0 (\u0787\u07a8\u079a\u07b0\u078c\u07a8\u0794\u07a7\u0783\u07a9)"},
+  labelPurpose: {en:"What it's for (optional, your own note)", dv:"\u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07a6\u0782\u07a9 \u0786\u07ae\u0782\u07b0 \u0786\u07a6\u0789\u07a6\u0786\u07a6\u0781\u07b0 (\u0787\u07a8\u079a\u07b0\u078c\u07a8\u0794\u07a7\u0783\u07a9\u060c \u0787\u07a6\u0789\u07a8\u0787\u07b0\u078d\u07a6 \u0782\u07af\u0793\u07ac\u0787\u07b0)"},
+  labelDose: {en:"Dose — how you were told to take it (optional)", dv:"\u0791\u07af\u0792\u07b0 \u2014 \u0786\u07ac\u0787\u07aa\u0789\u07a6\u0781\u07b0 \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07aa \u078b\u07a9\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u078e\u07ae\u078c\u07b0 (\u0787\u07a8\u079a\u07b0\u078c\u07a8\u0794\u07a7\u0783\u07a9)"},
+  addToList: {en:"+ Add to my list", dv:"+ \u0787\u07a6\u0780\u07a6\u0783\u07ac\u0782\u07b0\u078e\u07ac \u078d\u07a8\u0790\u07b0\u0793\u07a6\u0781\u07b0 \u0787\u07a8\u078c\u07aa\u0783\u07aa\u0786\u07aa\u0783\u07aa\u0782\u07b0"},
+  myCurrentMeds: {en:"My current medicines", dv:"\u0789\u07a8\u0780\u07a7\u0783\u07aa \u0786\u07a6\u0789\u07aa\u0782\u07b0\u078b\u07a7 \u0784\u07ad\u0790\u07b0\u078c\u07a6\u0787\u07b0"},
+  emptyLine1: {en:"No medicines added yet.", dv:"\u0787\u07a6\u078b\u07a8 \u0787\u07ac\u0787\u07b0\u0788\u07ac\u0790\u07b0 \u0784\u07ad\u0780\u07ac\u0787\u07b0 \u0787\u07a8\u078c\u07aa\u0783\u07aa\u0786\u07ae\u0781\u07b0\u078a\u07a6\u0787\u07ac\u0787\u07b0 \u0782\u07aa\u0788\u07ac\u0787\u07ac\u0788\u07ac."},
+  emptyLine2: {en:"Add them above from your prescription.", dv:"\u0784\u07ad\u0790\u07b0\u0790\u07a8\u0793\u07a9 \u0784\u07a6\u078d\u07a6\u0787\u07a8\u078e\u07ac\u0782\u07b0 \u0789\u07a6\u078c\u07a8\u0782\u07b0 \u0784\u07ad\u0790\u07b0\u078c\u07a6\u0787\u07b0 \u0787\u07a8\u078c\u07aa\u0783\u07aa\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7."},
+  checkBanner: {en:'Picked up a refill and it looks different? Scan the box or type what\'s printed on it — we\'ll compare it to your list by <b>generic name</b>, which must appear on every registered medicine regardless of brand.', dv:'\u0787\u07a6\u078d\u07aa\u0782\u07b0 \u0782\u07ac\u078e\u07a8 \u0784\u07ad\u0790\u07b0 \u0788\u07a6\u0787\u07b0\u078c\u07a6\u0783\u07aa \u078c\u07a6\u078a\u07a7\u078c\u07aa\u0780\u07ac\u0782\u07b0 \u0780\u07a9\u0788\u07ad\u078c\u07a6\u061f \u078a\u07ae\u0781\u07a8 \u0790\u07b0\u0786\u07ad\u0782\u07b0\u0786\u07ae\u0781\u07b0\u078d\u07a7 \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u0787\u07ad\u078e\u07a6\u0787\u07a8 \u078d\u07a8\u0794\u07ac\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0787\u07ac\u0787\u07b0\u0797\u07ac\u0787\u07b0 \u0793\u07a6\u0787\u07a8\u0795\u07b0\u0786\u07ae\u0781\u07b0\u078d\u07a7 \u2014 \u0786\u07ae\u0782\u07b0\u0789\u07ac \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07ac\u0787\u07b0 \u0786\u07a6\u0789\u07aa\u078e\u07a6\u0787\u07a8 \u0788\u07a8\u0794\u07a6\u0790\u07b0 \u0783\u07a6\u0796\u07a8\u0790\u07b0\u0793\u07b0\u0783\u07a9\u0786\u07ae\u0781\u07b0\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0786\u07ae\u0782\u07b0\u0789\u07ac \u0784\u07ad\u0780\u07ac\u0787\u07b0\u078e\u07a6\u0787\u07a8 \u0787\u07ae\u0782\u07b0\u0782\u07a6\u0782\u07b0\u0796\u07ac\u0780\u07ad <b>\u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0789\u07a6\u0781\u07b0</b> \u0784\u07a6\u078d\u07a6\u0787\u07a8\u060c \u0787\u07a6\u0785\u07aa\u078e\u07a6\u0782\u0791\u07aa\u0789\u07ac\u0782\u07b0 \u078c\u07a8\u0794\u07a6 \u078d\u07a8\u0790\u07b0\u0793\u07a7 \u0787\u07a6\u0785\u07a7\u0786\u07a8\u0794\u07a6\u0787\u07a8\u078b\u07ad\u0782\u07a6\u0789\u07ac\u0788\u07ac.'},
+  scanBoxTitle: {en:"Scan the new box", dv:"\u0787\u07a6\u0787\u07aa \u078a\u07ae\u0781\u07a8 \u0790\u07b0\u0786\u07ad\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0782\u07b0"},
+  scanBoxDesc: {en:"Take a photo of the label/leaflet. Works best with the generic name or ingredients panel in view.", dv:"\u078d\u07ad\u0784\u07a6\u078d\u07b0 \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u078d\u07a9\u078a\u07b0\u078d\u07ac\u0793\u07b0\u078e\u07ac \u078a\u07ae\u0793\u07af\u0787\u07ac\u0787\u07b0 \u0782\u07a6\u078e\u07a7\u0781\u07ac\u0788\u07ac. \u0787\u07ac\u0782\u07b0\u0789\u07ac \u0783\u07a6\u0782\u078e\u07a6\u0785\u07aa\u0788\u07a7\u0782\u07a9 \u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0782\u07b0 \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u0787\u07ac\u0786\u07aa\u078d\u07ac\u0788\u07ad \u0789\u07a7\u0787\u07b0\u078b\u07a7\u078c\u07a6\u0787\u07b0 \u078a\u07ac\u0782\u07b0\u0782\u07a6 \u078e\u07ae\u078c\u07a6\u0781\u07b0 \u0780\u07aa\u0783\u07aa\u0789\u07aa\u0782\u07b0\u0782\u07ac\u0788\u07ac."},
+  typeBoxTitle: {en:"Or type what's on the box", dv:"\u0782\u07aa\u0788\u07a6\u078c\u07a6 \u078a\u07ae\u0781\u07a9\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u0787\u07ac\u0787\u07b0\u0797\u07ac\u0787\u07b0 \u0793\u07a6\u0787\u07a8\u0795\u07b0\u0786\u07ae\u0781\u07b0\u078d\u07aa\u0782\u07b0"},
+  labelStrengthShown: {en:"Strength (if shown)", dv:"\u0790\u07b0\u0793\u07b0\u0783\u07ac\u0782\u07b0\u078e\u07b0\u078c\u07aa / \u0784\u07a7\u0783\u07aa\u0789\u07a8\u0782\u07b0 (\u078b\u07a6\u0787\u07b0\u0786\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a7\u0782\u07a6\u0789\u07a6)"},
+  labelDoseShown: {en:"Dose / instructions printed on the box (if shown)", dv:"\u0791\u07af\u0792\u07b0 / \u078a\u07ae\u0781\u07a9\u078e\u07a6\u0787\u07a8 \u078d\u07a8\u0794\u07ac\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07aa (\u078b\u07a6\u0787\u07b0\u0786\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a7\u0782\u07a6\u0789\u07a6)"},
+  checkBtn: {en:"Check against my medicines", dv:"\u0787\u07a6\u0780\u07a6\u0783\u07ac\u0782\u07b0\u078e\u07ac \u0784\u07ad\u0790\u07b0\u078c\u07a6\u0786\u07a7 \u0787\u07a6\u0785\u07a7\u0786\u07a8\u0794\u07aa\u0782\u07b0"},
+  footerNote: {en:"Prototype tool, not a medical device. Always confirm with your pharmacist or doctor if you are unsure about a medicine before taking it.", dv:"\u0789\u07a8\u0787\u07a9 \u0795\u07b0\u0783\u07ae\u0793\u07af\u0793\u07a6\u0787\u07a8\u0795\u07b0 \u0793\u07ab\u078d\u07ac\u0786\u07ac\u0788\u07ac\u060c \u0789\u07ac\u0791\u07a8\u0786\u07a6\u078d\u07b0 \u0788\u07a6\u0790\u07a9\u078d\u07a6\u078c\u07ac\u0787\u07b0 \u0782\u07ab\u0782\u07ac\u0788\u07ac. \u0784\u07ad\u0780\u07a6\u0786\u07a7 \u0789\u07ac\u078b\u07aa \u079d\u07a6\u0787\u07b0\u0786\u07ac\u0787\u07b0\u0788\u07a7\u0782\u07a6\u0789\u07a6\u060c \u0784\u07ad\u0790\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0789\u07aa\u078e\u07ac \u0786\u07aa\u0783\u07a8\u0782\u07b0 \u0787\u07a6\u0784\u07a6\u078b\u07aa\u0788\u07ac\u0790\u07b0 \u078a\u07a7\u0789\u07a6\u0790\u07a8\u0790\u07b0\u0793\u07ac\u0787\u07b0\u078e\u07ac \u0782\u07aa\u0788\u07a6\u078c\u07a6 \u0791\u07ae\u0786\u07b0\u0793\u07a6\u0783\u07ac\u0787\u07b0\u078e\u07ac \u078d\u07a6\u078a\u07a7 \u0780\u07af\u078b\u07a7\u0781\u07ac\u0788\u07ac."},
+  ramadanNote: {en:"Ramadan notes draw on published diabetes-fasting guidance (IDF-DAR 2021) and pharmacy fasting-medication resources \u2014 general patterns, not a substitute for your doctor's plan.", dv:"\u0783\u07af\u078b\u07a6\u0789\u07a6\u0780\u07aa\u078e\u07ac \u0789\u07a8 \u0789\u07a6\u07a2\u07aa\u078d\u07ab\u0789\u07a7\u078c\u07aa\u078c\u07a6\u0787\u07b0 \u0782\u07a6\u078e\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a6\u0782\u07a9 \u079d\u07a7\u0787\u07a8\u07a2\u07aa\u0786\u07ae\u0781\u07b0\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0780\u07a6\u0786\u07aa\u0783\u07aa\u0784\u07a6\u0787\u07b0\u0794\u07a7\u0787\u07a8 \u0783\u07af\u078b\u07a6\u0787\u07a7 \u078e\u07aa\u0785\u07ad \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07aa\u078c\u07a6\u0786\u07aa\u0782\u07b0\u0782\u07a7\u0787\u07a8 (IDF-DAR 2021) \u0787\u07a6\u078b\u07a8 \u0783\u07af\u078b\u07a6\u0787\u07a6\u0781\u07b0 \u0780\u07aa\u0782\u07b0\u0782\u07a6\u0787\u07a8\u0783\u07aa \u0784\u07ad\u0790\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0789\u07a7 \u078e\u07aa\u0785\u07ad\u078e\u07ae\u078c\u07aa\u0782\u07b0 \u078a\u07a7\u0789\u07a6\u0790\u07a9\u078c\u07a6\u0786\u07aa\u0782\u07b0 \u078a\u07af\u0783\u07aa\u0786\u07ae\u0781\u07b0\u078b\u07ad \u0789\u07a6\u07a2\u07aa\u078d\u07ab\u0789\u07a7\u078c\u07aa\u078c\u07a6\u0786\u07aa\u078e\u07ac \u0789\u07a6\u0787\u07b0\u0797\u07a6\u0781\u07ac\u0788\u07ac. \u0789\u07a8\u0787\u07a9 \u07a2\u07a7\u0782\u07b0\u0789\u07aa \u0787\u07aa\u079e\u07ab\u078d\u07aa\u078c\u07a6\u0786\u07ac\u0786\u07ac\u0788\u07ac\u061b \u0787\u07a6\u078b\u07a8 \u0789\u07a8\u0787\u07a9 \u0791\u07ae\u0786\u07b0\u0793\u07a6\u0783\u07aa \u078b\u07ac\u0787\u07b0\u0788\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a7 \u0795\u07b0\u078d\u07ad\u0782\u07b0\u078e\u07ac \u0784\u07a6\u078b\u07a6\u078d\u07aa\u078e\u07a6\u0787\u07a8 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07ac\u0788\u07ad\u0782\u07ac \u0787\u07ac\u0787\u07b0\u0797\u07ac\u0787\u07b0 \u0782\u07ab\u0782\u07ac\u0788\u07ac."},
+  installBtn: {en:"Install", dv:"\u0787\u07a8\u0782\u07b0\u0790\u07b0\u0793\u07af\u078d\u07b0\u0786\u07aa\u0783\u07ad"},
+  installBannerText: {en:"Install MediCheck on your phone for one-tap access.", dv:"\u0787\u07ac\u0787\u07b0\u078a\u07a6\u0780\u07a6\u0783\u07aa \u078a\u07a8\u078c\u07a7\u078d\u07aa\u0789\u07aa\u0782\u07b0 \u0788\u07a6\u078b\u07ac\u0788\u07ad\u078e\u07ae\u078c\u07a6\u0781\u07b0 \u078a\u07af\u0782\u07a6\u0781\u07b0 MediCheck \u0787\u07a8\u0782\u07b0\u0790\u07b0\u0793\u07af\u078d\u07b0\u0786\u07aa\u0783\u07ad."},
+  iosInstallTitle: {en:"How to install", dv:"\u0787\u07a8\u0782\u07b0\u0790\u07b0\u0793\u07af\u078d\u07b0 \u0786\u07aa\u0783\u07a7\u0782\u07ac \u078e\u07ae\u078c\u07b0"},
+  iosInstallStep1: {en:"Tap the Share icon in Safari's toolbar", dv:"\u0790\u07a6\u078a\u07a7\u0783\u07a9 \u0793\u07ab\u078d\u07b0\u0784\u07a7\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u079d\u07ac\u0787\u07a6\u0783 \u0787\u07a6\u0787\u07a8\u0786\u07a6\u0782\u07b0 \u0787\u07a6\u0781\u07b0 \u078a\u07a8\u0787\u07b0\u078c\u07a7\u078d\u07a7"},
+  iosInstallStep2: {en:"Tap \"Add to Home Screen\"", dv:"\"\u0787\u07ac\u0791\u07b0 \u0793\u07aa \u0780\u07af\u0789\u07b0 \u0790\u07b0\u0786\u07b0\u0783\u07a9\u0782\u07b0\" \u0787\u07a6\u0781\u07b0 \u078a\u07a8\u0787\u07b0\u078c\u07a7\u078d\u07a7"},
+  iosInstallStep3: {en:"Tap \"Add\"", dv:"\"\u0787\u07ac\u0791\u07b0\" \u0787\u07a6\u0781\u07b0 \u078a\u07a8\u0787\u07b0\u078c\u07a7\u078d\u07a7"},
+  iosInstallClose: {en:"Got it", dv:"\u0787\u07ac\u0782\u078e\u07a8\u0787\u07b0\u0796\u07ac"},
+};
+
+function loadLanguage(){ try{ return localStorage.getItem("medicheck_lang")||"en"; }catch(e){ return "en"; } }
+function saveLanguage(lang){ try{ localStorage.setItem("medicheck_lang", lang); }catch(e){} }
+
+function t(key){
+  const lang = loadLanguage();
+  return (I18N[key] && (I18N[key][lang] || I18N[key].en)) || "";
+}
+
+function applyLanguage(lang){
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const key = el.getAttribute("data-i18n");
+    if(I18N[key]) el.innerHTML = I18N[key][lang] || I18N[key].en;
+  });
+  document.documentElement.lang = lang==="dv" ? "dv" : "en";
+  document.documentElement.dir = lang==="dv" ? "rtl" : "ltr";
+  document.body.style.fontFamily = lang==="dv"
+    ? '"MV Waheed", "Noto Sans Thaana", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+    : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const btn = document.getElementById("lang-toggle");
+  if(btn) btn.textContent = lang==="dv" ? "EN" : "ދިވެހި";
+  saveLanguage(lang);
+}
+
+function toggleLanguage(){
+  applyLanguage(loadLanguage()==="dv" ? "en" : "dv");
+}
+
+/* ---------- Seed reference list of common generic (INN) names ----------
+   Used only to help auto-suggest / recognise names from OCR text.
+   Not a complete drug database — always verify with a pharmacist.
+   Patient's own saved list (generic + strength) is the real source of truth. */
+const GENERIC_DB = [
+  {generic:"Amlodipine", class:"Blood pressure", commonBrands:["Norvasc","Istin","Amloc"], take:"Usually once daily, any time of day, with or without food. Swallow the tablet whole — don't take an extra dose if you miss one, just take the next as scheduled.", ramadan:"Long-acting, so usually safe to shift to once at iftar (after sunset). Ask your doctor if your blood pressure has been unstable recently."},
+  {generic:"Losartan", class:"Blood pressure", commonBrands:["Cozaar","Losar"], take:"Usually once daily, with or without food. Try to take it at the same time each day.", ramadan:"Usually safe to shift to once at iftar."},
+  {generic:"Telmisartan", class:"Blood pressure", commonBrands:["Micardis"], take:"Usually once daily, with or without food, at the same time each day.", ramadan:"Long-acting — usually safe to shift to once at iftar."},
+  {generic:"Metoprolol", class:"Blood pressure / heart", commonBrands:["Betaloc","Lopressor"], take:"Usually once or twice daily, often with food to reduce stomach upset. Never stop suddenly without your doctor's guidance.", ramadan:"If twice daily, split between suhoor and iftar. Never skip doses to fit the fast — ask your doctor first if timing is hard to manage."},
+  {generic:"Atenolol", class:"Blood pressure / heart", commonBrands:["Tenormin"], take:"Usually once daily, with or without food. Never stop suddenly without your doctor's guidance.", ramadan:"Usually safe to shift to iftar if once daily."},
+  {generic:"Bisoprolol", class:"Blood pressure / heart", commonBrands:["Concor"], take:"Usually once daily in the morning. Never stop suddenly without your doctor's guidance.", ramadan:"Can usually shift to suhoor or iftar — ask your doctor which they'd prefer for you."},
+  {generic:"Enalapril", class:"Blood pressure", commonBrands:["Renitec"], take:"Usually once or twice daily, with or without food.", ramadan:"If twice daily, split between suhoor and iftar."},
+  {generic:"Metformin", class:"Diabetes", commonBrands:["Glucophage","Glyciphage"], take:"Taken with or just after meals to reduce stomach upset. Swallow extended-release tablets whole — don't crush or chew them.", ramadan:"Shift dosing to suhoor and iftar meals. Low risk of low blood sugar on its own, but tell your doctor if you're also on other diabetes medicines before you fast."},
+  {generic:"Gliclazide", class:"Diabetes", commonBrands:["Diamicron"], take:"Usually taken shortly before breakfast (around 30 minutes before eating).", ramadan:"Real risk of low blood sugar while fasting — dose and timing often need to change (e.g. more of the dose moved to iftar). Discuss this with your doctor before Ramadan; don't change it yourself."},
+  {generic:"Glimepiride", class:"Diabetes", commonBrands:["Amaryl"], take:"Usually taken once daily with the first main meal (breakfast).", ramadan:"Real risk of low blood sugar while fasting — doctors often reduce the dose or move it to iftar for Ramadan. Discuss with your doctor beforehand."},
+  {generic:"Sitagliptin", class:"Diabetes", commonBrands:["Januvia"], take:"Usually once daily, with or without food.", ramadan:"Low risk of low blood sugar — usually fine to continue, shifted to suhoor or iftar."},
+  {generic:"Empagliflozin", class:"Diabetes", commonBrands:["Jardiance"], take:"Usually once daily in the morning, with or without food. Drink enough water through the day.", ramadan:"Can increase dehydration risk while fasting — many doctors pause or adjust this for Ramadan. Discuss with your doctor beforehand."},
+  {generic:"Insulin Glargine", class:"Diabetes (insulin)", commonBrands:["Lantus","Toujeo"], take:"Injected once daily under the skin, at roughly the same time each day. Rotate injection sites and don't shake the pen/vial vigorously.", ramadan:"Insulin doses and timing usually need planned adjustment for fasting — this must be arranged with your doctor before Ramadan, never changed on your own."},
+  {generic:"Atorvastatin", class:"Cholesterol", commonBrands:["Lipitor","Atorva"], take:"Usually once daily, any time, but try to keep it consistent day to day.", ramadan:"Flexible timing — take at iftar or before sleep."},
+  {generic:"Rosuvastatin", class:"Cholesterol", commonBrands:["Crestor"], take:"Usually once daily, any time, with or without food.", ramadan:"Flexible timing — shift to iftar."},
+  {generic:"Simvastatin", class:"Cholesterol", commonBrands:["Zocor"], take:"Usually taken once daily in the evening.", ramadan:"Already an evening medicine — keep taking it at iftar/night."},
+  {generic:"Levothyroxine", class:"Thyroid", commonBrands:["Eltroxin","Euthyrox"], take:"Take on an empty stomach, 30–60 minutes before breakfast, at the same time every day. Keep calcium, iron, or antacids a few hours apart from this dose.", ramadan:"A published trial found thyroid levels were similar whether it was taken at suhoor on an empty stomach, OR 3–4 hours after iftar with no food for 1 hour — so either works, as long as you pick one and stay consistent. Keep calcium, iron or antacids a few hours apart either way."},
+  {generic:"Carbimazole", class:"Thyroid", commonBrands:["Neo-Mercazole"], take:"Usually taken with food to reduce stomach upset, at the dose/frequency your doctor set.", ramadan:"Can usually shift to iftar, taken with food."},
+  {generic:"Omeprazole", class:"Stomach / acid", commonBrands:["Losec"], take:"Usually taken before breakfast, about 30–60 minutes before eating. Swallow the capsule whole.", ramadan:"Take at suhoor, 30–60 minutes before eating, so it protects your stomach through the fasting hours."},
+  {generic:"Pantoprazole", class:"Stomach / acid", commonBrands:["Pantoloc","Pantocid"], take:"Usually taken before breakfast, about 30–60 minutes before eating. Swallow the tablet whole.", ramadan:"Take at suhoor, 30–60 minutes before eating."},
+  {generic:"Esomeprazole", class:"Stomach / acid", commonBrands:["Nexium"], take:"Usually taken before a meal, about 30–60 minutes before eating.", ramadan:"Take at suhoor, before the pre-dawn meal."},
+  {generic:"Aspirin", class:"Blood thinner", commonBrands:["Ecosprin","Cartia"], take:"Usually once daily with food to reduce stomach irritation.", ramadan:"Shift to iftar, taken with food."},
+  {generic:"Clopidogrel", class:"Blood thinner", commonBrands:["Plavix"], take:"Usually once daily, with or without food, at the same time each day. Don't stop without checking with your doctor, especially if you have a stent.", ramadan:"Shift to iftar. Never stop or skip this without medical advice, especially if you have a heart stent."},
+  {generic:"Warfarin", class:"Blood thinner", commonBrands:["Coumadin"], take:"Taken once daily, usually in the evening, at the exact dose your doctor set based on your blood test (INR) — never adjust the dose yourself.", ramadan:"Studies in fasting patients have found INR tends to drift upward during Ramadan (more time above the target range), likely from changed eating patterns — so more frequent INR checks are usually advised, especially in the first 1–2 weeks of fasting. Keep your dose timing consistent and don't change how much green leafy veg you eat without telling your doctor."},
+  {generic:"Montelukast", class:"Asthma / allergy", commonBrands:["Singulair"], take:"Usually taken once daily in the evening.", ramadan:"Already an evening medicine — keep taking at iftar or before bed."},
+  {generic:"Salbutamol", class:"Asthma (inhaler)", commonBrands:["Ventolin"], take:"Inhaled as needed for symptoms (reliever), or as your doctor directed. Shake the inhaler before use.", ramadan:"Pharmacy guidance generally treats inhaled medicines as allowed during fasting since very little is swallowed — but a minority of scholars view it differently, so check with your own religious authority if you want to be sure. Either way, never withhold a reliever inhaler if you're having breathing difficulty."},
+  {generic:"Budesonide", class:"Asthma (inhaler)", commonBrands:["Pulmicort"], take:"Inhaled regularly as a preventer, even when feeling well. Rinse your mouth with water after each use.", ramadan:"Pharmacy guidance generally treats inhalers as allowed during fasting — continue regular use, timed around suhoor/iftar where convenient. Check with your own religious authority if you want to be sure."},
+  {generic:"Fluticasone", class:"Asthma / allergy", commonBrands:["Flixotide","Flonase"], take:"Used regularly as directed, even without symptoms, for full preventive effect. If it's an inhaler, rinse your mouth after use.", ramadan:"Pharmacy guidance generally treats inhalers/sprays as allowed during fasting — continue regular use. Check with your own religious authority if you want to be sure."},
+  {generic:"Amoxicillin", class:"Antibiotic", commonBrands:["Amoxil"], take:"With or without food, at evenly spaced intervals as prescribed. Finish the whole course even if you feel better.", ramadan:"Adjust the spacing to fit suhoor, iftar and bedtime rather than skipping doses — still finish the full course."},
+  {generic:"Azithromycin", class:"Antibiotic", commonBrands:["Zithromax"], take:"Usually once daily, with or without food. Finish the whole course even if you feel better.", ramadan:"Shift to iftar; finish the full course."},
+  {generic:"Ciprofloxacin", class:"Antibiotic", commonBrands:["Ciproxin"], take:"Avoid taking it at the same time as dairy, calcium, iron or antacids. Drink plenty of water and finish the whole course.", ramadan:"Adjust timing around suhoor/iftar, still keeping it away from dairy, calcium or iron taken at those meals. Finish the full course."},
+  {generic:"Paracetamol", class:"Pain / fever", commonBrands:["Panadol","Calpol"], take:"With or without food, spaced at least 4–6 hours apart. Do not exceed 4g (8 x 500mg tablets) in 24 hours for an adult.", ramadan:"Take as needed, shifting timing to the non-fasting hours (iftar to suhoor) where possible."},
+  {generic:"Ibuprofen", class:"Pain / inflammation", commonBrands:["Brufen","Advil"], take:"Take with food or milk to help protect your stomach.", ramadan:"Take with suhoor or iftar meals to protect your stomach."},
+  {generic:"Diclofenac", class:"Pain / inflammation", commonBrands:["Voltaren"], take:"Take with food to help protect your stomach.", ramadan:"Take with suhoor or iftar meals."},
+  {generic:"Furosemide", class:"Water tablet / heart", commonBrands:["Lasix"], take:"Usually taken in the morning (sometimes a second dose early afternoon) to avoid needing the toilet overnight.", ramadan:"Usually shifted to the iftar (sunset) meal so you're not needing the toilet through the fasting hours. Raises dehydration risk while fasting, especially in hot weather — home blood-pressure monitoring and extra fluids between iftar and suhoor are often advised. Discuss with your doctor if you have heart or kidney problems."},
+  {generic:"Spironolactone", class:"Water tablet / heart", commonBrands:["Aldactone"], take:"Usually taken with food.", ramadan:"Shift to iftar, taken with food."},
+  {generic:"Allopurinol", class:"Gout", commonBrands:["Zyloric"], take:"Taken with food, usually once daily. Drink plenty of fluids through the day.", ramadan:"Take with iftar, and drink plenty of fluids between iftar and suhoor."},
+  {generic:"Sertraline", class:"Mood / mental health", commonBrands:["Zoloft"], take:"Usually once daily, at the same time each day; take with food if it upsets your stomach. Don't stop suddenly without your doctor's guidance.", ramadan:"Shift to iftar or before bed, keeping it consistent daily. Don't stop or skip doses to make fasting easier without talking to your doctor."},
+  {generic:"Escitalopram", class:"Mood / mental health", commonBrands:["Lexapro","Cipralex"], take:"Usually once daily, at the same time each day (morning or evening, whichever you keep consistent). Don't stop suddenly without your doctor's guidance.", ramadan:"Shift to iftar or before bed, keeping it consistent daily."},
+  {generic:"Metformin + Sitagliptin", class:"Diabetes (combo)", commonBrands:["Janumet"], take:"Taken with meals to reduce stomach upset.", ramadan:"Shift dosing to suhoor and iftar meals; tell your doctor you're fasting, especially if also on other diabetes medicines."},
+  {generic:"Vitamin D3 (Cholecalciferol)", class:"Supplement", commonBrands:["D-Rise","Calcirol"], take:"Best absorbed when taken with a meal that contains some fat.", ramadan:"Take with the iftar meal."},
+  {generic:"Vitamin B12 (Cyanocobalamin)", class:"Supplement", commonBrands:["Neurobion"], take:"Can be taken any time, with or without food.", ramadan:"Can be taken at either suhoor or iftar."},
+];
+
+function getGenericInfo(generic){
+  return GENERIC_DB.find(d=>norm(d.generic)===norm(generic));
+}
+
+function norm(s){ return (s||"").toLowerCase().trim().replace(/\s+/g," "); }
+
+function findMatches(query){
+  const q = norm(query);
+  if(!q) return [];
+  return GENERIC_DB.filter(d=>{
+    if(norm(d.generic).includes(q)) return true;
+    return d.commonBrands.some(b=>norm(b).includes(q));
+  }).slice(0,6);
+}
+
+function strengthNorm(s){
+  if(!s) return "";
+  return norm(s).replace(/\s+/g,"").replace("mcg","µg");
+}
+
+/* ---------- Storage ---------- */
+function loadMine(){
+  try{ return JSON.parse(localStorage.getItem("medicheck_mine")||"[]"); }
+  catch(e){ return []; }
+}
+function saveMine(list){
+  try{ localStorage.setItem("medicheck_mine", JSON.stringify(list)); }catch(e){}
+}
+
+/* ---------- Tabs ---------- */
+function switchTab(tab){
+  document.getElementById("view-mine").style.display = tab==="mine" ? "" : "none";
+  document.getElementById("view-check").style.display = tab==="check" ? "" : "none";
+  document.getElementById("tab-mine").classList.toggle("active", tab==="mine");
+  document.getElementById("tab-check").classList.toggle("active", tab==="check");
+}
+
+/* ---------- Suggestions (My Medicines add form) ---------- */
+document.getElementById("mine-generic").addEventListener("input", (e)=>{
+  renderSuggestions("mine-suggestions", e.target.value, (pick)=>{
+    document.getElementById("mine-generic").value = pick.generic;
+    document.getElementById("mine-suggestions").innerHTML = "";
+  });
+});
+document.getElementById("check-generic").addEventListener("input", (e)=>{
+  renderSuggestions("check-suggestions", e.target.value, (pick)=>{
+    document.getElementById("check-generic").value = pick.generic;
+    document.getElementById("check-suggestions").innerHTML = "";
+  });
+});
+
+function renderSuggestions(containerId, query, onPick){
+  const el = document.getElementById(containerId);
+  const matches = findMatches(query);
+  if(!matches.length || norm(query).length<2){ el.innerHTML=""; return; }
+  el.innerHTML = '<div class="suggestions">' + matches.map((m,i)=>
+    `<div data-idx="${i}"><b>${m.generic}</b><small>${m.class} · also sold as ${m.commonBrands.join(", ")}</small></div>`
+  ).join("") + "</div>";
+  el.querySelectorAll("[data-idx]").forEach((node,i)=>{
+    node.addEventListener("click", ()=>onPick(matches[i]));
+  });
+}
+
+/* ---------- My Medicines ---------- */
+function addMyMedicine(){
+  const generic = document.getElementById("mine-generic").value.trim();
+  const strength = document.getElementById("mine-strength").value.trim();
+  const brand = document.getElementById("mine-brand").value.trim();
+  const purpose = document.getElementById("mine-purpose").value.trim();
+  const dose = document.getElementById("mine-dose").value.trim();
+  if(!generic){ showToast("Please enter a generic name"); return; }
+  const list = loadMine();
+  list.push({id: Date.now(), generic, strength, brand, purpose, dose});
+  saveMine(list);
+  document.getElementById("mine-generic").value = "";
+  document.getElementById("mine-strength").value = "";
+  document.getElementById("mine-brand").value = "";
+  document.getElementById("mine-purpose").value = "";
+  document.getElementById("mine-dose").value = "";
+  document.getElementById("mine-suggestions").innerHTML = "";
+  renderMyMedicines();
+  showToast("Added to your list");
+}
+
+function removeMyMedicine(id){
+  const list = loadMine().filter(m=>m.id!==id);
+  saveMine(list);
+  renderMyMedicines();
+}
+
+function renderMyMedicines(){
+  const list = loadMine();
+  const container = document.getElementById("my-med-list");
+  const ramadanOn = loadRamadanMode();
+  const toggleEl = document.getElementById("ramadan-toggle");
+  if(toggleEl) toggleEl.checked = ramadanOn;
+  if(!list.length){
+    container.innerHTML = `<div class="empty"><div class="big">📋</div><div>${t("emptyLine1")}<br>${t("emptyLine2")}</div></div>`;
+    return;
+  }
+  container.innerHTML = list.map(m=>{
+    const info = getGenericInfo(m.generic);
+    const ramadanNote = (ramadanOn && info && info.ramadan)
+      ? `<div class="sub" style="margin-top:6px;color:var(--primary-dark);">🌙 ${escapeHtml(info.ramadan)}</div>`
+      : "";
+    return `
+    <div class="med-item">
+      <div>
+        <div class="name">${escapeHtml(m.generic)}</div>
+        <div class="sub">${m.strength ? escapeHtml(m.strength)+" · " : ""}${m.brand ? "box says: "+escapeHtml(m.brand) : "no brand noted"}</div>
+        ${m.purpose ? `<span class="pill">${escapeHtml(m.purpose)}</span>` : ""}
+        ${m.dose ? `<div class="sub" style="margin-top:4px;">dose: ${escapeHtml(m.dose)}</div>` : ""}
+        ${ramadanNote}
+      </div>
+      <button class="del" onclick="removeMyMedicine(${m.id})" aria-label="Remove">✕</button>
+    </div>
+  `;
+  }).join("");
+}
+
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ---------- Check New Box ---------- */
+function runCheck(){
+  const rawInput = document.getElementById("check-generic").value.trim();
+  const rawStrength = document.getElementById("check-strength").value.trim();
+  if(!rawInput){ showToast("Type or scan the medicine name first"); return; }
+
+  const candidates = findMatches(rawInput);
+  let resolvedGeneric = rawInput;
+  if(candidates.length){
+    // prefer exact generic match, else first candidate's generic as best guess
+    const exact = candidates.find(c=>norm(c.generic)===norm(rawInput));
+    resolvedGeneric = exact ? exact.generic : candidates[0].generic;
+  }
+
+  const rawDose = document.getElementById("check-dose").value.trim();
+  const mine = loadMine();
+  const sameGeneric = mine.filter(m=>norm(m.generic)===norm(resolvedGeneric) || norm(m.generic).includes(norm(rawInput)) || norm(rawInput).includes(norm(m.generic)));
+
+  const resultEl = document.getElementById("check-result");
+
+  if(sameGeneric.length){
+    const strengthMatch = rawStrength ? sameGeneric.find(m=> m.strength && strengthNorm(m.strength)===strengthNorm(rawStrength)) : sameGeneric[0];
+    const takeInfo = getGenericInfo(strengthMatch ? strengthMatch.generic : resolvedGeneric);
+    const ramadanTip = (loadRamadanMode() && takeInfo && takeInfo.ramadan) ? takeInfo.ramadan : null;
+    const savedDose = (strengthMatch && strengthMatch.dose) ? strengthMatch.dose : (sameGeneric[0] && sameGeneric[0].dose ? sameGeneric[0].dose : "");
+    let doseCheck = null;
+    if(rawDose || savedDose){
+      const differs = rawDose && savedDose && norm(rawDose)!==norm(savedDose);
+      doseCheck = `${savedDose?`Your saved dose: <b>${escapeHtml(savedDose)}</b><br>`:""}${rawDose?`Printed on this box: <b>${escapeHtml(rawDose)}</b>`:""}` +
+        (differs ? `<div style="margin-top:6px;color:var(--warn);">These read differently — OCR and handwriting can be misread, so check the box itself before assuming your dose has changed. If your doctor really did change the dose, update it in “My Medicines”.</div>` : "");
+    }
+    if(strengthMatch){
+      resultEl.innerHTML = resultCard("match", "✅ Looks like the SAME medicine",
+        `The generic name <b>${escapeHtml(strengthMatch.generic)}</b>${strengthMatch.strength?` (${escapeHtml(strengthMatch.strength)})`:""} matches one on your list` +
+        (strengthMatch.purpose?`, which you take for <b>${escapeHtml(strengthMatch.purpose)}</b>.`:".") +
+        ` A different brand name for the same generic medicine is usually safe to take as prescribed — but if anything looks unusual, ask your pharmacist.`,
+        takeInfo ? takeInfo.take : null, ramadanTip, doseCheck);
+    } else if(rawStrength) {
+      resultEl.innerHTML = resultCard("caution", "⚠️ Same medicine, check the STRENGTH",
+        `<b>${escapeHtml(resolvedGeneric)}</b> matches a medicine on your list, but the strength on this box ("${escapeHtml(rawStrength)}") doesn't match what you have saved. Different strengths of the same medicine look similar but are NOT interchangeable without your doctor's say.`,
+        takeInfo ? takeInfo.take : null, ramadanTip, doseCheck);
+    } else {
+      resultEl.innerHTML = resultCard("match", "✅ Looks like the SAME medicine",
+        `<b>${escapeHtml(resolvedGeneric)}</b> matches a medicine on your list. Couldn't compare strength since none was entered — check the mg/mcg printed on the box matches your usual one.`,
+        takeInfo ? takeInfo.take : null, ramadanTip, doseCheck);
+    }
+  } else if(candidates.length) {
+    resultEl.innerHTML = resultCard("danger", "🛑 This does NOT match your list",
+      `This box appears to contain <b>${escapeHtml(resolvedGeneric)}</b> (${escapeHtml(candidates[0].class)}), which is not on your saved medicine list. Do not take it in place of your usual medicine without checking with your pharmacist or doctor first — it may be a different drug entirely, even if the box looks similar.`);
+  } else {
+    resultEl.innerHTML = resultCard("unknown", "❓ Couldn't recognise this name",
+      `We don't have "${escapeHtml(rawInput)}" in our quick-reference list. That doesn't mean it's wrong — our list only covers common examples. Look for the <b>generic name</b> printed on the box or leaflet (often in smaller text near the brand name) and compare it directly to your saved list, or ask your pharmacist to confirm.`);
+  }
+}
+
+function loadRamadanMode(){
+  try{ return localStorage.getItem("medicheck_ramadan")==="1"; }catch(e){ return false; }
+}
+function toggleRamadanMode(on){
+  try{ localStorage.setItem("medicheck_ramadan", on?"1":"0"); }catch(e){}
+  renderMyMedicines();
+}
+
+function resultCard(type, verdict, detail, howToTake, ramadanTip, doseCheck){
+  const takeBlock = howToTake
+    ? `<div class="how-to-take"><div class="how-to-take-title">🕐 How this is usually taken</div><div>${howToTake}</div></div>`
+    : "";
+  const ramadanBlock = ramadanTip
+    ? `<div class="how-to-take" style="border-top-style:solid;border-top-color:#99f6e4;"><div class="how-to-take-title">🌙 During Ramadan</div><div>${ramadanTip}</div></div>`
+    : "";
+  const doseBlockHtml = doseCheck
+    ? `<div class="how-to-take"><div class="how-to-take-title">📋 Dose check</div><div>${doseCheck}</div></div>`
+    : "";
+  return `<div class="result ${type}">
+    <div class="verdict">${verdict}</div>
+    <div class="detail">${detail}</div>
+    ${takeBlock}
+    ${ramadanBlock}
+    ${doseBlockHtml}
+    <div class="fine">This check is based on a small reference list and what you've saved — it is not a substitute for pharmacist or doctor advice. The timing/food notes above are general patterns, not your personal dose — always follow what your own doctor or pharmacist told you, and talk to them before Ramadan if any of your medicines carry a low-blood-sugar or dehydration risk.</div>
+  </div>`;
+}
+
+/* ---------- OCR Scan ---------- */
+let ocrBusy = false;
+function handleScan(evt){
+  const file = evt.target.files && evt.target.files[0];
+  if(!file || ocrBusy) return;
+  ocrBusy = true;
+  const statusEl = document.getElementById("scan-status");
+  const ocrEl = document.getElementById("ocr-text");
+  statusEl.innerHTML = '<span class="spinner"></span> Reading the label…';
+  ocrEl.style.display = "none";
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    Tesseract.recognize(e.target.result, 'eng+div')
+      .catch(()=>Tesseract.recognize(e.target.result, 'eng'))
+      .then(({data:{text}})=>{
+        ocrBusy = false;
+        statusEl.textContent = "Done — review the detected text below, then tap a suggested match.";
+        ocrEl.style.display = "block";
+        ocrEl.textContent = text.trim().slice(0,800) || "(no text detected — try a clearer, well-lit photo)";
+        autoFillFromOcr(text);
+      })
+      .catch((err)=>{
+        ocrBusy = false;
+        statusEl.textContent = "Couldn't read this image. Try a clearer photo, or type the name manually below.";
+      });
+  };
+  reader.readAsDataURL(file);
+}
+
+function extractDoseText(text){
+  if(!text) return "";
+  const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const tabletPattern = /\b\d+(\.\d+)?\s*(tablet|tab|capsule|cap|puff|spray|drop|ml)s?\b/i;
+  const numPattern = /\b\d\s*-\s*\d\s*-\s*\d\b/;
+  const abbrev = /\b(OD|BD|BID|TDS|TID|QID|QDS|HS|SOS|PRN|STAT|AC|PC)\b/;
+  const freqWords = /\b(once|twice|three times|four times|\d+\s*times)\s*(a day|daily|per day)?\b/i;
+  const everyHours = /\bevery\s*\d+\s*hours?\b/i;
+  const foodPattern = /\b(before food|after food|with food|empty stomach|at bedtime|in the morning|in the evening)\b/i;
+  let best = "";
+  for(const line of lines){
+    const hits = [];
+    const m1 = line.match(tabletPattern); if(m1) hits.push(m1[0]);
+    const m2 = line.match(numPattern); if(m2) hits.push(m2[0]);
+    const m3 = line.match(abbrev); if(m3) hits.push(m3[0].toUpperCase());
+    const m4 = line.match(freqWords); if(m4) hits.push(m4[0]);
+    const m5 = line.match(everyHours); if(m5) hits.push(m5[0]);
+    const m6 = line.match(foodPattern); if(m6) hits.push(m6[0]);
+    if(hits.length){
+      const candidate = hits.join(", ");
+      if(candidate.length > best.length) best = candidate;
+    }
+  }
+  return best;
+}
+
+function autoFillFromOcr(text){
+  // Try to find a known generic or brand name inside the OCR text
+  const normalizedText = norm(text);
+  let found = null;
+  for(const d of GENERIC_DB){
+    if(normalizedText.includes(norm(d.generic))){ found = d.generic; break; }
+    const brandHit = d.commonBrands.find(b=>normalizedText.includes(norm(b)));
+    if(brandHit){ found = d.generic; break; }
+  }
+  // Try to find a strength like "500mg" or "5 mg"
+  const strengthMatch = text.match(/(\d+(\.\d+)?)\s?(mg|mcg|µg|g|ml|iu)\b/i);
+  const doseText = extractDoseText(text);
+
+  if(found){
+    document.getElementById("check-generic").value = found;
+    showToast(`Detected: ${found}`);
+  }
+  if(strengthMatch){
+    document.getElementById("check-strength").value = strengthMatch[0];
+  }
+  if(doseText){
+    document.getElementById("check-dose").value = doseText;
+  }
+  if(found || strengthMatch){
+    document.getElementById("check-generic").scrollIntoView({behavior:"smooth", block:"center"});
+  }
+}
+
+/* ---------- Prescription scan (bulk, multiple medicines at once) ---------- */
+let rxOcrBusy = false;
+let rxDetected = []; // {id, generic, strength, raw, checked}
+
+function handlePrescriptionScan(evt){
+  const file = evt.target.files && evt.target.files[0];
+  if(!file || rxOcrBusy) return;
+  rxOcrBusy = true;
+  const statusEl = document.getElementById("rx-scan-status");
+  const ocrEl = document.getElementById("rx-ocr-text");
+  statusEl.innerHTML = '<span class="spinner"></span> Reading the prescription…';
+  ocrEl.style.display = "none";
+  document.getElementById("rx-review").innerHTML = "";
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    Tesseract.recognize(e.target.result, 'eng+div')
+      .catch(()=>Tesseract.recognize(e.target.result, 'eng'))
+      .then(({data:{text}})=>{
+        rxOcrBusy = false;
+        ocrEl.style.display = "block";
+        ocrEl.textContent = text.trim().slice(0,1500) || "(no text detected — try a clearer, well-lit photo)";
+        const items = parsePrescriptionText(text);
+        if(items.length){
+          statusEl.textContent = `Found ${items.length} possible medicine${items.length>1?'s':''} — review below, fix anything that looks wrong, then add.`;
+          rxDetected = items;
+          renderPrescriptionReview();
+        } else {
+          statusEl.textContent = "Couldn't confidently recognise any medicine names on this photo. Try a clearer photo, or add medicines manually below.";
+          rxDetected = [];
+          document.getElementById("rx-review").innerHTML = "";
+        }
+      })
+      .catch(()=>{
+        rxOcrBusy = false;
+        statusEl.textContent = "Couldn't read this image. Try a clearer, well-lit photo, or add medicines manually below.";
+      });
+  };
+  reader.readAsDataURL(file);
+}
+
+function parsePrescriptionText(text){
+  const lines = text.split(/\n+/).map(l=>l.trim()).filter(l=>l.length>2);
+  const found = [];
+  const seen = new Set();
+  lines.forEach(line=>{
+    const nLine = norm(line);
+    let match = null;
+    for(const d of GENERIC_DB){
+      if(nLine.includes(norm(d.generic))){ match = d; break; }
+      const brandHit = d.commonBrands.find(b=>nLine.includes(norm(b)));
+      if(brandHit){ match = d; break; }
+    }
+    if(!match) return;
+    const strengthMatch = line.match(/(\d+(\.\d+)?)\s?(mg|mcg|µg|g|ml|iu)\b/i);
+    const strength = strengthMatch ? strengthMatch[0].replace(/\s+/,"") : "";
+    const dose = extractDoseText(line);
+    const key = norm(match.generic)+"|"+strengthNorm(strength);
+    if(seen.has(key)) return;
+    seen.add(key);
+    found.push({id: Date.now()+Math.random(), generic: match.generic, strength, dose, raw: line, checked:true});
+  });
+  return found;
+}
+
+function renderPrescriptionReview(){
+  const container = document.getElementById("rx-review");
+  if(!rxDetected.length){ container.innerHTML=""; return; }
+  container.innerHTML = `
+    <div style="margin-top:12px;">
+      ${rxDetected.map((it,i)=>`
+        <div class="med-item" style="align-items:center;">
+          <input type="checkbox" ${it.checked?"checked":""} onchange="toggleRxItem(${i}, this.checked)" style="width:auto;margin-top:2px;">
+          <div style="flex:1;margin-left:10px;">
+            <input type="text" value="${escapeHtml(it.generic)}" oninput="updateRxItem(${i}, 'generic', this.value)" style="margin-bottom:6px;" placeholder="Generic name">
+            <input type="text" value="${escapeHtml(it.strength)}" oninput="updateRxItem(${i}, 'strength', this.value)" placeholder="Strength e.g. 500mg" style="margin-bottom:6px;">
+            <input type="text" value="${escapeHtml(it.dose||'')}" oninput="updateRxItem(${i}, 'dose', this.value)" placeholder="Dose e.g. 1 tablet BD, after food">
+            <div class="sub" style="margin-top:4px;">from: "${escapeHtml(it.raw.slice(0,60))}"</div>
+          </div>
+        </div>
+      `).join("")}
+      <button class="primary" onclick="addRxSelected()">Add checked items to my list</button>
+    </div>
+  `;
+}
+
+function toggleRxItem(i, checked){ rxDetected[i].checked = checked; }
+function updateRxItem(i, field, value){ rxDetected[i][field] = value; }
+
+function addRxSelected(){
+  const toAdd = rxDetected.filter(it=>it.checked && it.generic.trim());
+  if(!toAdd.length){ showToast("No items selected"); return; }
+  const list = loadMine();
+  toAdd.forEach(it=>{
+    list.push({id: Date.now()+Math.random(), generic: it.generic.trim(), strength: it.strength.trim(), brand:"", purpose:"", dose: (it.dose||"").trim()});
+  });
+  saveMine(list);
+  renderMyMedicines();
+  rxDetected = [];
+  document.getElementById("rx-review").innerHTML = "";
+  document.getElementById("rx-scan-status").textContent = `Added ${toAdd.length} medicine${toAdd.length>1?'s':''} to your list.`;
+  showToast(`Added ${toAdd.length} medicine${toAdd.length>1?'s':''}`);
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+
+/* ---------- Install as an app (PWA) ---------- */
+let deferredInstallPrompt = null;
+
+function isStandalone(){
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+function isIOS(){
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function installBannerDismissed(){
+  try{ return localStorage.getItem("medicheck_install_dismissed") === "1"; }catch(e){ return false; }
+}
+function setInstallBannerDismissed(){
+  try{ localStorage.setItem("medicheck_install_dismissed", "1"); }catch(e){}
+}
+
+function maybeShowInstallBanner(){
+  if(isStandalone() || installBannerDismissed()) return;
+  if(isIOS() || deferredInstallPrompt){
+    document.getElementById("install-banner").classList.add("show");
+  }
+}
+
+function dismissInstallBanner(){
+  document.getElementById("install-banner").classList.remove("show");
+  setInstallBannerDismissed();
+}
+
+function handleInstallClick(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.finally(()=>{
+      deferredInstallPrompt = null;
+      document.getElementById("install-banner").classList.remove("show");
+    });
+    return;
+  }
+  // No native prompt available (iOS Safari never offers one, and Chrome/Android
+  // may not have fired beforeinstallprompt yet) — show the manual steps instead
+  // of doing nothing. Uses an in-page modal, not window.alert(), since the
+  // artifact can run inside a sandboxed frame where native dialogs are silently
+  // blocked.
+  showIosInstallSteps();
+}
+
+function showIosInstallSteps(){
+  document.getElementById("install-modal-backdrop").classList.add("show");
+}
+
+function closeIosInstallModal(){
+  document.getElementById("install-modal-backdrop").classList.remove("show");
+}
+
+window.addEventListener("beforeinstallprompt", (e)=>{
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  maybeShowInstallBanner();
+});
+
+window.addEventListener("appinstalled", ()=>{
+  document.getElementById("install-banner").classList.remove("show");
+  deferredInstallPrompt = null;
+});
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", ()=>{
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  });
+}
+
+/* ---------- Init ---------- */
+applyLanguage(loadLanguage());
+renderMyMedicines();
+setTimeout(maybeShowInstallBanner, 1200);
+</script>
+</body>
+</html>
