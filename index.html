@@ -362,6 +362,7 @@ function applyLanguage(lang){
   });
   document.documentElement.lang = lang==="dv" ? "dv" : "en";
   document.documentElement.dir = lang==="dv" ? "rtl" : "ltr";
+  document.documentElement.style.fontSize = lang==="dv" ? "118%" : "100%";
   document.body.style.fontFamily = lang==="dv"
     ? '"MV Waheed", "Noto Sans Thaana", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
     : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
