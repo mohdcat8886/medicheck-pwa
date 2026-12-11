@@ -189,7 +189,7 @@
     <img src="icons/icon-192.png" alt="">
     <div class="txt" id="install-banner-text" data-i18n="installBannerText">Install MediCheck on your phone for one-tap access.</div>
     <button class="install-btn" id="install-btn" onclick="handleInstallClick()" data-i18n="installBtn">Install</button>
-    <button class="close-x" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
+    <button class="close-x" onclick="dismissInstallBanner()" aria-label="Dismiss" data-i18n-aria="ariaDismiss">✕</button>
   </div>
   <div class="install-modal-backdrop" id="install-modal-backdrop">
     <div class="install-modal">
@@ -243,22 +243,22 @@
         <h2 data-i18n="addMedTitle">Add a medicine you take</h2>
         <p class="muted" data-i18n="addMedDesc">Type the generic name (e.g. "Amlodipine") or the brand name you were given — we'll help match it.</p>
         <label for="mine-generic" data-i18n="labelGeneric">Generic name</label>
-        <input type="text" id="mine-generic" placeholder="e.g. Metformin" autocomplete="off">
+        <input type="text" id="mine-generic" placeholder="e.g. Metformin" data-i18n-placeholder="placeholderMineGeneric" autocomplete="off">
         <div id="mine-suggestions"></div>
         <div class="row">
           <div>
             <label for="mine-strength" data-i18n="labelStrength">Strength</label>
-            <input type="text" id="mine-strength" placeholder="e.g. 500mg">
+            <input type="text" id="mine-strength" placeholder="e.g. 500mg" data-i18n-placeholder="placeholderStrength">
           </div>
           <div>
             <label for="mine-brand" data-i18n="labelBrand">Brand on your box (optional)</label>
-            <input type="text" id="mine-brand" placeholder="e.g. Glucophage">
+            <input type="text" id="mine-brand" placeholder="e.g. Glucophage" data-i18n-placeholder="placeholderMineBrand">
           </div>
         </div>
         <label for="mine-purpose" data-i18n="labelPurpose">What it's for (optional, your own note)</label>
-        <input type="text" id="mine-purpose" placeholder="e.g. diabetes, morning dose">
+        <input type="text" id="mine-purpose" placeholder="e.g. diabetes, morning dose" data-i18n-placeholder="placeholderPurpose">
         <label for="mine-dose" data-i18n="labelDose">Dose — how you were told to take it (optional)</label>
-        <input type="text" id="mine-dose" placeholder="e.g. 1 tablet twice daily, after food">
+        <input type="text" id="mine-dose" placeholder="e.g. 1 tablet twice daily, after food" data-i18n-placeholder="placeholderMineDose">
         <button class="primary" onclick="addMyMedicine()" data-i18n="addToList">+ Add to my list</button>
       </div>
 
@@ -287,12 +287,12 @@
       <div class="card">
         <h2 data-i18n="typeBoxTitle">Or type what's on the box</h2>
         <label for="check-generic" data-i18n="labelGenericOrBrand">Generic name (or brand name)</label>
-        <input type="text" id="check-generic" placeholder="e.g. Glucophage or Metformin" autocomplete="off">
+        <input type="text" id="check-generic" placeholder="e.g. Glucophage or Metformin" data-i18n-placeholder="placeholderCheckGeneric" autocomplete="off">
         <div id="check-suggestions"></div>
         <label for="check-strength" data-i18n="labelStrengthShown">Strength (if shown)</label>
-        <input type="text" id="check-strength" placeholder="e.g. 500mg">
+        <input type="text" id="check-strength" placeholder="e.g. 500mg" data-i18n-placeholder="placeholderStrength">
         <label for="check-dose" data-i18n="labelDoseShown">Dose / instructions printed on the box (if shown)</label>
-        <input type="text" id="check-dose" placeholder="e.g. 1 tablet BD, after food">
+        <input type="text" id="check-dose" placeholder="e.g. 1 tablet BD, after food" data-i18n-placeholder="placeholderCheckDose">
         <button class="primary" onclick="runCheck()" data-i18n="checkBtn">Check against my medicines</button>
       </div>
 
@@ -383,14 +383,23 @@ const I18N = {
   matchBodyNoStrengthPurpose: {en:"The generic name {G} matches one on your list, which you take for {P}. A different brand name for the same generic medicine is usually safe to take as prescribed — but if anything looks unusual, ask your pharmacist.", dv:"\u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0782\u07b0 {G} \u078c\u07a8\u0794\u07a6\u0784\u07ad\u078a\u07aa\u0785\u07a7 {P} \u0787\u07a6\u0781\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7 \u0784\u07ad\u0780\u07a7 \u078b\u07a8\u0789\u07a7\u0788\u07ad. \u0787\u07ac\u0787\u07b0 \u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0784\u07ad\u0780\u07ac\u0787\u07b0\u078e\u07ac \u0787\u07ac\u0780\u07ac\u0782\u07b0 \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07ac\u0787\u07b0\u060c \u0791\u07ae\u0786\u07b0\u0793\u07a6\u0783\u07aa \u078b\u07ac\u0787\u07b0\u0788\u07a8 \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07a7 \u0787\u07ac\u0787\u07b0\u078e\u07ae\u078c\u07a6\u0781\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0789\u07a6\u0786\u07a9 \u0787\u07a7\u0782\u07b0\u0789\u07aa\u0786\u07ae\u0781\u07b0 \u0783\u07a6\u0787\u07b0\u0786\u07a7\u078c\u07ac\u0783\u07a8 \u0786\u07a6\u0789\u07ac\u0786\u07ac\u0788\u07ac. \u0787\u07ac\u0780\u07ac\u0782\u07b0\u0782\u07a6\u0789\u07a6\u0788\u07ac\u0790\u07b0 \u0787\u07ac\u0787\u07b0\u0788\u07ac\u0790\u07b0 \u078c\u07a6\u078a\u07a7\u078c\u07aa \u0786\u07a6\u0789\u07ac\u0787\u07b0 \u078a\u07a7\u0780\u07a6\u078e\u07a6\u0786\u07aa\u0783\u07ac\u0788\u07a8\u0787\u07b0\u0796\u07ac\u0782\u07a6\u0789\u07a6 \u078a\u07a7\u0789\u07a6\u0790\u07a8\u0790\u07b0\u0793\u07a7 \u0790\u07aa\u0788\u07a7\u078d\u07aa\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7."},
   matchBodyNoStrengthNoPurpose: {en:"The generic name {G} matches one on your list. A different brand name for the same generic medicine is usually safe to take as prescribed — but if anything looks unusual, ask your pharmacist.", dv:"\u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0782\u07a6\u0782\u07b0 {G} \u078c\u07a8\u0794\u07a6\u0784\u07ad\u078a\u07aa\u0785\u07a7\u078e\u07ac \u078d\u07a8\u0790\u07b0\u0793\u07aa\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u0784\u07ad\u0780\u07a6\u0786\u07a7 \u078b\u07a8\u0789\u07a7\u0788\u07ad. \u0787\u07ac\u0787\u07b0 \u0796\u07ac\u0782\u07ac\u0783\u07a8\u0786\u07b0 \u0784\u07ad\u0780\u07ac\u0787\u07b0\u078e\u07ac \u0787\u07ac\u0780\u07ac\u0782\u07b0 \u0784\u07b0\u0783\u07ad\u0782\u07b0\u0791\u07ac\u0787\u07b0\u060c \u0791\u07ae\u0786\u07b0\u0793\u07a6\u0783\u07aa \u078b\u07ac\u0787\u07b0\u0788\u07a8 \u0787\u07a8\u0783\u07aa\u079d\u07a7\u078b\u07a7 \u0787\u07ac\u0787\u07b0\u078e\u07ae\u078c\u07a6\u0781\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07aa\u0789\u07a6\u0786\u07a9 \u0787\u07a7\u0782\u07b0\u0789\u07aa\u0786\u07ae\u0781\u07b0 \u0783\u07a6\u0787\u07b0\u0786\u07a7\u078c\u07ac\u0783\u07a8 \u0786\u07a6\u0789\u07ac\u0786\u07ac\u0788\u07ac. \u0787\u07ac\u0780\u07ac\u0782\u07b0\u0782\u07a6\u0789\u07a6\u0788\u07ac\u0790\u07b0 \u0787\u07ac\u0787\u07b0\u0788\u07ac\u0790\u07b0 \u078c\u07a6\u078a\u07a7\u078c\u07aa \u0786\u07a6\u0789\u07ac\u0787\u07b0 \u078a\u07a7\u0780\u07a6\u078e\u07a6\u0786\u07aa\u0783\u07ac\u0788\u07a8\u0787\u07b0\u0796\u07ac\u0782\u07a6\u0789\u07a6 \u078a\u07a7\u0789\u07a6\u0790\u07a8\u0790\u07b0\u0793\u07a7 \u0790\u07aa\u0788\u07a7\u078d\u07aa\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7."},
   matchBodyNoStrengthEntered: {en:"{G} matches a medicine on your list. Couldn't compare strength since none was entered — check the mg/mcg printed on the box matches your usual one.", dv:"{G} \u078c\u07a8\u0794\u07a6\u0784\u07ad\u078a\u07aa\u0785\u07a7\u078e\u07ac \u078d\u07a8\u0790\u07b0\u0793\u07aa\u078e\u07a6\u0787\u07a8\u0788\u07a7 \u0784\u07ad\u0780\u07a6\u0786\u07a7 \u078b\u07a8\u0789\u07a7\u0788\u07ad. \u0784\u07a7\u0783\u07aa\u0789\u07a8\u0782\u07b0 \u078d\u07a8\u0794\u07ac\u078a\u07a6\u0787\u07a8 \u0782\u07ac\u078c\u07aa\u0789\u07aa\u0782\u07b0 \u0787\u07a6\u0785\u07a6\u0787\u07a8\u0786\u07a8\u0794\u07a6\u0787\u07ac\u0787\u07b0 \u0782\u07aa\u078e\u07a6\u0782\u07ac\u0788\u07aa\u0782\u07aa - \u078a\u07ae\u0781\u07a9\u078e\u07a6\u0787\u07a8 \u0796\u07a6\u0780\u07a7\u078a\u07a6\u0787\u07a8\u0788\u07a7 mg \u0782\u07aa\u0788\u07a6\u078c\u07a6 mcg \u0787\u07a7\u0782\u07b0\u0789\u07aa\u0786\u07ae\u0781\u07b0 \u0784\u07ad\u0782\u07aa\u0782\u07b0\u0786\u07aa\u0783\u07a6\u0787\u07b0\u0788\u07a7 \u0789\u07a8\u0782\u07b0\u0788\u07a6\u0783\u07a7 \u078b\u07a8\u0789\u07a7\u0788\u07ad\u078c\u07af \u0784\u07a6\u0787\u07b0\u078d\u07a6\u0788\u07a7."},
-  rxPlaceholderGeneric: {en:"Generic name", dv:"Generic name"},
-  rxPlaceholderStrength: {en:"Strength e.g. 500mg", dv:"Strength e.g. 500mg"},
-  rxPlaceholderDose: {en:"Dose e.g. 1 tablet BD, after food", dv:"Dose e.g. 1 tablet BD, after food"},
-  rxFromPrefix: {en:"from: {R}", dv:"from: {R}"},
-  rxAddCheckedBtn: {en:"Add checked items to my list", dv:"Add checked items to my list"},
-  suggestionAlsoSoldAs: {en:"also sold as {B}", dv:"also sold as {B}"},
-  ocrNoTextDetected: {en:"(no text detected — try a clearer, well-lit photo)", dv:"(no text detected — try a clearer, well-lit photo)"},
-  toastDetected: {en:"Detected: {D}", dv:"Detected: {D}"},
+  rxPlaceholderGeneric: {en:"Generic name", dv:"ޖެނެރިކް ނަން"},
+  rxPlaceholderStrength: {en:"Strength e.g. 500mg", dv:"ބާރުމިން (މިސާލަކަށް: 500mg)"},
+  rxPlaceholderDose: {en:"Dose e.g. 1 tablet BD, after food", dv:"ބޭނުންކުރަންވީ މިންވަރު (މިސާލަކަށް: ދުވާލަކު 2 އިރު ކެއުމަށްފަހު 1 ގުޅަ)"},
+  rxFromPrefix: {en:"from: {R}", dv:"އަސްލު: {R}"},
+  rxAddCheckedBtn: {en:"Add checked items to my list", dv:"ފާހަގަކޮށްފައިވާ ތަކެތި އަހަރެންގެ ލިސްޓަށް އިތުރުކުރޭ"},
+  suggestionAlsoSoldAs: {en:"also sold as {B}", dv:"ވިއްކަން ހުރި އެހެން ނަންތައް: {B}"},
+  ocrNoTextDetected: {en:"(no text detected — try a clearer, well-lit photo)", dv:"(އެއްވެސް ލިޔުމެއް ފާހަގައެއް ނުކުރެވުނު، އަލިކަން ރަނގަޅު، ސާފު ފޮޓޯއެއް އަލުން ނަންގަވާ)"},
+  toastDetected: {en:"Detected: {D}", dv:"ފާހަގަކުރެވުނީ: {D}"},
+  placeholderMineGeneric: {en:"e.g. Metformin", dv:"މިސާލަކަށް: މެޓްފޯމިން"},
+  placeholderStrength: {en:"e.g. 500mg", dv:"މިސާލަކަށް: 500 މިލިގްރާމް"},
+  placeholderMineBrand: {en:"e.g. Glucophage", dv:"މިސާލަކަށް: ގްލޫކޯފޭޖް"},
+  placeholderPurpose: {en:"e.g. diabetes, morning dose", dv:"މިސާލަކަށް: ހަކުރުބަލި، ހެނދުނުގެ ޑޯޒް"},
+  placeholderMineDose: {en:"e.g. 1 tablet twice daily, after food", dv:"މިސާލަކަށް: ކެއުމަށްފަހު ދުވާލަކު 2 އިރު 1 ގުޅަ"},
+  placeholderCheckGeneric: {en:"e.g. Glucophage or Metformin", dv:"މިސާލަކަށް: ގްލޫކޯފޭޖް ނުވަތަ މެޓްފޯމިން"},
+  placeholderCheckDose: {en:"e.g. 1 tablet BD, after food", dv:"މިސާލަކަށް: ކެއުމަށްފަހު ދުވާލަކު 2 އިރު 1 ގުޅަ"},
+  ariaDismiss: {en:"Dismiss", dv:"ދޫކޮށްލާ"},
+  ariaRemove: {en:"Remove", dv:"އުނިކުރޭ"},
 };
 
 function loadLanguage(){ try{ return localStorage.getItem("medicheck_lang")||"en"; }catch(e){ return "en"; } }
@@ -412,6 +421,14 @@ function applyLanguage(lang){
   document.querySelectorAll("[data-i18n]").forEach(el=>{
     const key = el.getAttribute("data-i18n");
     if(I18N[key]) el.innerHTML = I18N[key][lang] || I18N[key].en;
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{
+    const key = el.getAttribute("data-i18n-placeholder");
+    if(I18N[key]) el.placeholder = I18N[key][lang] || I18N[key].en;
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach(el=>{
+    const key = el.getAttribute("data-i18n-aria");
+    if(I18N[key]) el.setAttribute("aria-label", I18N[key][lang] || I18N[key].en);
   });
   document.documentElement.lang = lang==="dv" ? "dv" : "en";
   document.documentElement.dir = lang==="dv" ? "rtl" : "ltr";
@@ -613,7 +630,7 @@ function renderMyMedicines(){
         ${ramadanNote}
         ${notInDbNote}
       </div>
-      <button class="del" onclick="removeMyMedicine(${m.id})" aria-label="Remove">✕</button>
+      <button class="del" onclick="removeMyMedicine(${m.id})" aria-label="${escapeHtml(t('ariaRemove'))}">✕</button>
     </div>
   `;
   }).join("");
