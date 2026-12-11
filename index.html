@@ -369,6 +369,14 @@ function applyLanguage(lang){
   const btn = document.getElementById("lang-toggle");
   if(btn) btn.textContent = lang==="dv" ? "EN" : "ދިވެހި";
   saveLanguage(lang);
+
+  // Dynamically-generated sections aren't tagged with data-i18n, so refresh
+  // or clear them here too, otherwise they stay stuck in the old language.
+  if(typeof renderMyMedicines==="function") renderMyMedicines();
+  ["check-result","scan-status","rx-scan-status","rx-review","mine-suggestions","check-suggestions"].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = "";
+  });
 }
 
 function toggleLanguage(){
