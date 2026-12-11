@@ -1,4 +1,4 @@
-const CACHE_NAME = "medicheck-cache-v1";
+const CACHE_NAME = "medicheck-cache-v2";
 const CORE_ASSETS = [
   "./index.html",
   "./manifest.json",
@@ -30,7 +30,10 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html")) {
     event.respondWith(
-      fetch(req)
+      // "reload" bypasses the browser's own HTTP cache (GitHub Pages sets a
+      // short max-age on files, which can otherwise serve a stale copy of the
+      // app right after an update), so every launch re-checks the real page.
+      fetch(req, { cache: "reload" })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(()=>{});
